@@ -1,0 +1,159 @@
+# =========================================
+# ChatGPT風AIチャット
+# Ollama + Gradio 完全版
+# =========================================
+
+# 必要:
+# pip install gradio ollama
+#
+# 先にターミナルで:
+# ollama run tinyllama
+#
+# 実行:
+# python app.py
+#
+# ブラウザ:
+# http://127.0.0.1:7860
+# =========================================
+
+import gradio as gr
+from ollama import chat
+
+# =========================
+# AI設定
+# =========================
+
+MODEL_NAME = "tinyllama"
+
+SYSTEM_PROMPT = """
+あなたは自然で親しみやすいAIです。
+わかりやすく丁寧に答えてください。
+"""
+
+# =========================
+# 会話履歴
+# =========================
+
+messages = []
+
+# =========================
+# AI応答
+# =========================
+
+def ai_response(user_message):
+
+    global messages
+
+    # 初回のみシステム設定
+    if len(messages) == 0:
+        messages.append({
+            "role": "system",
+            "content": SYSTEM_PROMPT
+        })
+
+    # ユーザー入力保存
+    messages.append({
+        "role": "user",
+        "content": user_message
+    })
+
+    # AI実行
+    response = chat(
+        model=MODEL_NAME,
+        messages=messages
+    )
+
+    # AI返答取得
+    ai_message = response["message"]["content"]
+
+    # AI返答保存
+    messages.append({
+        "role": "assistant",
+        "content": ai_message
+    })
+
+    return ai_message
+
+# =========================
+# メッセージ送信
+# =========================
+
+def user_submit(message, history):
+
+    # 空入力防止
+    if message.strip() == "":
+        return "", history
+
+    # AI返答取得
+    bot_message = ai_response(message)
+
+    # 履歴追加
+    history.append(
+        (message, bot_message)
+    )
+
+    return "", history
+
+# =========================
+# 履歴削除
+# =========================
+
+def clear_chat():
+
+    global messages
+    messages = []
+
+    return []
+
+# =========================
+# UI
+# =========================
+
+with gr.Blocks(theme=gr.themes.Soft()) as demo:
+
+    gr.Markdown("""
+    # 🤖 My AI Chat
+
+    ChatGPT風AIチャット  
+    Powered by Ollama + Gradio
+    """)
+
+    chatbot = gr.Chatbot(
+        height=500
+    )
+
+    msg = gr.Textbox(
+        label="メッセージ",
+        placeholder="ここに入力..."
+    )
+
+    with gr.Row():
+
+        send = gr.Button("送信")
+        clear = gr.Button("履歴削除")
+
+    # Enterキー送信
+    msg.submit(
+        user_submit,
+        [msg, chatbot],
+        [msg, chatbot]
+    )
+
+    # ボタン送信
+    send.click(
+        user_submit,
+        [msg, chatbot],
+        [msg, chatbot]
+    )
+
+    # 履歴削除
+    clear.click(
+        clear_chat,
+        outputs=chatbot
+    )
+
+# =========================
+# 起動
+# =========================
+
+demo.launch()
